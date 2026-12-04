@@ -1,5 +1,15 @@
-greybox for Python v1.0.12 (Release date: 2026-11-??)
+greybox for Python v1.0.12 (2026-12-04)
 ==============
+
+Changes:
+* The scale estimated with the location by the likelihood (or ROLE) is no
+  longer one of the residual degrees of freedom of `ALM`: `df_residual_` is the
+  number of observations minus the parameters without it, as in R's `lm()`, and
+  `sigma` divides by the same number, so `ALM(distribution="dnorm")` has the
+  `sigma`, `vcov()`, `confint()` and intervals of `lm()` (they were wider by
+  sqrt((n-k)/(n-k-1))). `nparam`, `loglik` and the information criteria still
+  count the scale. The prediction intervals of dt and the intervals of `rmcb()`
+  take the same degrees of freedom, as in R (#85).
 
 Bugfixes:
 * `rmcb()` put methods that differ into one group: a group took all the methods
