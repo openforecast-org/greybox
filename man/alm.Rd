@@ -160,7 +160,9 @@ combinations (e.g. \code{loss="MSE"}, distribution="dnorm"),
 \item lossFunction - the loss function, if the custom is provided by the user,
 \item lossValue - the value of the loss function,
 \item res - the output of the optimisation (nloptr function),
-\item df.residual - number of degrees of freedom of the residuals of the model,
+\item df.residual - number of degrees of freedom of the residuals of the model: the number
+of observations minus the parameters, without the scale estimated with the location, as in
+\code{lm()},
 \item df - number of degrees of freedom of the model,
 \item call - how the model was called,
 \item rank - rank of the model,

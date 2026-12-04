@@ -1,6 +1,9 @@
 greybox v2.0.12 (Release data: 2026-11-??)
 ==============
 
+Changes:
+* The scale estimated with the location by the likelihood (or ROLE) is no longer one of the residual degrees of freedom of alm(): df.residual is the number of observations minus the parameters without it, as in lm(), and sigma() divides by the same number, so alm(y~x, distribution="dnorm") has the sigma(), vcov(), confint() and intervals of lm() (they were wider by sqrt((n-k)/(n-k-1))). nparam(), logLik() and the information criteria still count the scale. The prediction intervals of dt and the intervals of rmcb() take the same degrees of freedom, and so does the Python ALM (#85).
+
 Bugfixes:
 * alm() with provided parameters that include the extra parameter of the distribution (e.g. the shape of dgnorm, which comes first) counted it twice in nparam() and returned it in coef(): it is now split off into $other, as in the estimation.
 * forecast() of alm() with a factor and newdata=NULL failed: the factor now takes its value in the last observation (the level whose dummy is one there, when the data holds only the dummies), and its dummies are not forecast.

@@ -230,9 +230,9 @@ def test_correction_invalid_raises(separated_data):
 
 
 def test_general_distribution_df_residual(positive_data):
-    # As R, the t quantile uses alm's df.residual, which counts the scale
+    # As R, the t quantile uses alm's df.residual, which leaves the scale out
     result = rmcb(positive_data, distribution="dlaplace")
-    df_residual = positive_data.size - positive_data.shape[1] - 1
+    df_residual = positive_data.size - positive_data.shape[1]
     half_width = stats.t.ppf(0.975, df_residual) * np.sqrt(result.model.vcov()[0, 0])
     np.testing.assert_allclose(
         (result.interval.iloc[:, 1] - result.interval.iloc[:, 0]).to_numpy() / 2,

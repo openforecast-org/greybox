@@ -641,7 +641,9 @@ sigma.greybox <- function(object, all=FALSE, ...){
                              side="both")));
     }
     else{
-        return(sqrt(sum(residuals(object)^2)/(nobs(object, all=all)-nparam(object))));
+        # The scale estimated with the location of alm() is left out, as in its df.residual and lm()
+        scaleNumber <- if(inherits(object, "alm")) object$df+object$df.residual-nrow(object$data) else 0;
+        return(sqrt(sum(residuals(object)^2)/(nobs(object, all=all)-nparam(object)+scaleNumber)));
     }
 }
 
@@ -656,7 +658,9 @@ sigma.alm <- function(object, ...){
         return(extractScale(object));
     }
     else if(any(object$distribution==c("dinvgauss","dgamma","dexp"))){
-        return(sqrt(sum((residuals(object)-1)^2)/(nobs(object, ...)-nparam(object))));
+        # The scale is left out, as in df.residual
+        return(sqrt(sum((residuals(object)-1)^2)/
+                        (nobs(object, ...)-nparam(object)+object$df+object$df.residual-nrow(object$data))));
     }
     else{
         # The errors after the latent sizes of a dynamic occurrence model, standardised by the
@@ -3397,7 +3401,7 @@ predict.alm <- function(object, newdata=NULL, interval=c("none", "confidence", "
     }
     else if(object$distribution=="dt"){
         # Use df estimated by the model and then construct conventional intervals. df=2 is the minimum in this model.
-        df <- nobs(object) - nparam(object);
+        df <- object$df.residual;
         if(interval=="prediction"){
             greyboxForecast$lower[] <- greyboxForecast$mean + sqrt(greyboxForecast$variances) * qt(levelLow,df);
             greyboxForecast$upper[] <- greyboxForecast$mean + sqrt(greyboxForecast$variances) * qt(levelUp,df);
