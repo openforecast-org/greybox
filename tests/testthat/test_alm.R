@@ -42,3 +42,14 @@ test_that("forecast() of an ARIMA alm() without explanatory variables", {
     expect_equal(testForecast$lower, testPredict$lower);
     expect_equal(testForecast$upper, testPredict$upper);
 })
+
+# The scale estimated with the location is not one of the residual degrees of freedom, as in lm()
+test_that("alm() with dnorm has the sigma, vcov and confint of lm()", {
+    testModel <- alm(mpg~wt, mtcars, distribution="dnorm");
+    lmModel <- lm(mpg~wt, mtcars);
+    expect_equal(testModel$df.residual, lmModel$df.residual);
+    expect_equal(sigma(testModel), sigma(lmModel));
+    expect_equal(vcov(testModel), vcov(lmModel));
+    expect_equal(unname(confint(testModel)[,2:3]), unname(confint(lmModel)));
+    expect_equal(nparam(testModel), 3);
+})

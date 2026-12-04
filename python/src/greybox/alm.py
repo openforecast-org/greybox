@@ -1542,6 +1542,13 @@ class ALM:
         # The number of parameters, as R's nParam: the scale of the likelihood, the
         # extra parameter of the distribution, both parts of dbeta, and the non-zero
         # parameters of LASSO / RIDGE
+        # The scale estimated with the location is a parameter, but not one of the
+        # residual degrees of freedom, as in lm()
+        scale_number = int(
+            self.loss in ("likelihood", "ROLE")
+            and self.distribution
+            not in ("dexp", "dpois", "dgeom", "dbinom", "dbeta", "plogis", "pnorm")
+        )
         if self.loss in ("LASSO", "RIDGE"):
             n_params_model = int(np.sum(B_opt != 0))
         elif self.distribution == "dbeta":
@@ -1549,11 +1556,7 @@ class ALM:
         else:
             n_params_model = (
                 n_params_base
-                + int(
-                    self.loss in ("likelihood", "ROLE")
-                    and self.distribution
-                    not in ("dexp", "dpois", "dgeom", "dbinom", "plogis", "pnorm")
-                )
+                + scale_number
                 + int(
                     not a_parameter_provided
                     and self.distribution
@@ -1561,7 +1564,7 @@ class ALM:
                 )
             )
         self._n_params_ = n_params_model
-        self._df_residual = n_samples - n_params_model
+        self._df_residual = n_samples - n_params_model + scale_number
 
         # The likelihood, also at the estimates of the losses that correspond to one,
         # and multiplied by the smallest root of a non-stationary AR polynomial, which
@@ -2942,10 +2945,12 @@ class ALM:
         -------
         sigma : float
             Residual standard error, computed as sqrt(sum(residuals^2) / (n - k))
-            where n is the number of observations and k is :attr:`nparam`, as R's
-            sigma.alm(). For dinvgauss/dgamma/dexp, uses (residuals - 1) since
-            residuals are on a multiplicative scale (y/mu); for ROLE it is the
-            trimmed mean of the squared residuals; for plogis/pnorm, the scale.
+            where n is the number of observations and k is :attr:`nparam` without
+            the scale estimated with the location (as :attr:`df_residual_` and R's
+            lm()), as R's sigma.alm(). For dinvgauss/dgamma/dexp, uses
+            (residuals - 1) since residuals are on a multiplicative scale (y/mu);
+            for ROLE it is the trimmed mean of the squared residuals; for
+            plogis/pnorm, the scale.
         """
         if self.residuals_ is None:
             raise ValueError("Model not fitted. Call fit() first.")
@@ -2953,7 +2958,8 @@ class ALM:
             return float(self.scale) if self.scale is not None else np.nan
         resid = np.asarray(self.residuals_, dtype=float)
         occurrence_model = isinstance(self.occurrence_, ALM)
-        n_param = self.nparam
+        # The scale estimated with the location is left out, as in df_residual and lm()
+        n_param = self.nparam - (self._n_params_ + self._df_residual - self.nobs)
         if self.distribution in ("dinvgauss", "dgamma", "dexp"):
             # R divides by all the observations here
             return float(np.sqrt(np.sum((resid - 1) ** 2) / (len(resid) - n_param)))
@@ -3081,7 +3087,8 @@ class ALM:
 
     @property
     def df_residual_(self) -> int | None:
-        """Residual degrees of freedom."""
+        """Residual degrees of freedom: the observations minus the parameters, without
+        the scale estimated with the location, as R's lm()."""
         return self._df_residual
 
     @property
