@@ -5,8 +5,8 @@ name: Publish release to PyPI
 #
 # The flow:
 #   1. build-release-wheels.yml (manual) builds + smoke-tests the wheels
-#      and sdist and attaches them to a *draft* release with the tag you
-#      supplied. Re-running replaces the assets in place, so build
+#      and sdist and attaches them to a *draft* release tagged
+#      ``py-v<version>``. Re-running replaces the assets in place, so build
 #      failures never leave a broken published release behind.
 #   2. You review the draft in the GitHub UI, edit the notes, then click
 #      "Publish release".

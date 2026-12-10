@@ -2,14 +2,16 @@ name: Build release wheels
 
 # Builds release-quality Python wheels + sdist and stages them on a
 # **draft** GitHub release. Run manually; this workflow does NOT publish
-# to PyPI and does NOT create a git tag. The draft release is the
-# "staging area" — re-running this workflow with the same ``tag`` input
+# to PyPI and does NOT create a git tag. The tag is ``py-v`` and the
+# version of python/pyproject.toml (e.g. ``py-v1.0.13``); the R releases
+# are tagged with the plain version (cran-build.yml). The draft release
+# is the "staging area" — re-running this workflow for the same version
 # replaces the draft's assets in place, so a build failure is fully
 # recoverable: you never have to delete and recreate a published release.
 #
 # Flow:
 #   1. Run this workflow (Actions tab -> "Build release wheels" -> Run)
-#      with the tag you intend to release, e.g. v1.0.3. cibuildwheel
+#      after setting the version in python/pyproject.toml. cibuildwheel
 #      builds and smoke-tests every wheel; the sdist is built too. If
 #      anything fails to compile or test, the draft is simply not
 #      updated with good assets.
@@ -23,11 +25,6 @@ name: Build release wheels
 # is intentionally lighter (no wheel build).
 on:
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Tag name for the draft release (e.g. v1.0.3). Re-runs with the same tag replace the existing draft.'
-        required: true
-        type: string
 
 # Opt every JavaScript action into the Node.js 24 runtime. GitHub
 # deprecated Node.js 20 on 2026-06-02 and removes it on 2026-09-16; this
@@ -145,6 +142,8 @@ jobs:
     name: Build sdist
     needs: test
     runs-on: ubuntu-26.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -155,6 +154,18 @@ jobs:
         with:
           python-version: '3.13'
           cache: 'pip'
+
+      # The tag is the version of the package. Never stage onto a published release.
+      - name: Tag from pyproject.toml
+        id: tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG=py-v$(python -c 'import tomllib; print(tomllib.load(open("python/pyproject.toml", "rb"))["project"]["version"])')
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" = "false" ]; then
+            echo "::error::Release $TAG is already published"; exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Install build
         run: python -m pip install build
@@ -199,7 +210,7 @@ jobs:
           # draft: true means no git tag is created yet — GitHub creates
           # it at target_commitish when you click "Publish release".
           # Re-running with the same tag_name updates this draft in place.
-          tag_name: ${{ inputs.tag }}
+          tag_name: ${{ needs.build_sdist.outputs.tag }}
           target_commitish: ${{ github.sha }}
           draft: true
           prerelease: false
