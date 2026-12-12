@@ -1,0 +1,13 @@
+variable,value,unit,interval,uncertainty,conditions
+number of series,617,,,,"{""type"":""monthly""}"
+training length,30.0,,,,"{""statistic"":""minimum"",""type"":""monthly""}"
+training length,66.0,,,,"{""statistic"":""median"",""type"":""monthly""}"
+training length,132.0,,,,"{""statistic"":""maximum"",""type"":""monthly""}"
+number of series,203,,,,"{""type"":""quarterly""}"
+training length,10.0,,,,"{""statistic"":""minimum"",""type"":""quarterly""}"
+training length,40.0,,,,"{""statistic"":""median"",""type"":""quarterly""}"
+training length,106.0,,,,"{""statistic"":""maximum"",""type"":""quarterly""}"
+number of series,181,,,,"{""type"":""yearly""}"
+training length,9.0,,,,"{""statistic"":""minimum"",""type"":""yearly""}"
+training length,15.0,,,,"{""statistic"":""median"",""type"":""yearly""}"
+training length,52.0,,,,"{""statistic"":""maximum"",""type"":""yearly""}"
