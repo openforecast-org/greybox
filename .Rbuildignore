@@ -16,3 +16,5 @@ AGENTS.md
 LICENSE
 ^\.claude$
 ^\.(ruff|mypy|pytest)_cache$
+^claimset$
+^claimset-code$

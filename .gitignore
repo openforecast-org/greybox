@@ -51,3 +51,4 @@ python/src/greybox/_native/headers/
 # Claude Code: keep local settings out, but track shared skills
 .claude/*
 !.claude/skills/
+/claimset/
