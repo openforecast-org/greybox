@@ -50,7 +50,7 @@ from .association import (
 )
 
 # Bootstrap of the parameters
-from .bootstrap import BootstrapResult, coefbootstrap
+from .bootstrap import BootstrapResult, DSRBootResult, coefbootstrap, dsrboot
 
 # Datasets
 from .data import mtcars
@@ -225,6 +225,8 @@ __all__ = [
     "rmis",
     # Bootstrap
     "coefbootstrap",
+    "DSRBootResult",
+    "dsrboot",
     "BootstrapResult",
     # Diagnostics
     "outlier_dummy",
