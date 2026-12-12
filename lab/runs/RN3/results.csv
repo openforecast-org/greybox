@@ -1,0 +1,9 @@
+variable,value,unit,interval,uncertainty,conditions
+number of series,206,,,,"{""set"":""exploration"",""type"":""monthly""}"
+number of series,68,,,,"{""set"":""exploration"",""type"":""quarterly""}"
+number of series,60,,,,"{""set"":""exploration"",""type"":""yearly""}"
+number of pilot series,12,,,,"{""set"":""exploration"",""type"":""all""}"
+number of series,411,,,,"{""set"":""confirmation"",""type"":""monthly""}"
+number of series,135,,,,"{""set"":""confirmation"",""type"":""quarterly""}"
+number of series,121,,,,"{""set"":""confirmation"",""type"":""yearly""}"
+number of pilot series,0,,,,"{""set"":""confirmation"",""type"":""all""}"
