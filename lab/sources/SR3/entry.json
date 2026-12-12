@@ -1,0 +1,5 @@
+{
+ "target": "entrylib:2026.000008@v2#D8",
+ "term": "MASE",
+ "definition": "Mean absolute scaled error: the MAE of a series' forecasts divided by the in-sample MAE of the one-step naive forecast of that series."
+}
