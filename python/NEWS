@@ -1,3 +1,14 @@
+greybox for Python v1.0.13 (Release date: 2026-12-??)
+==============
+
+Changes:
+* New public `dsrboot()`, the Data Shape Replication bootstrap of R's
+  `dsrboot()`, returning `DSRBootResult` with the bootstrapped series, the
+  smoothed sorted data, the sd of the parametric kind and, for intermittent
+  data, the bootstraps of the sizes and intervals. `coefbootstrap(method="dsr")`
+  uses the same code.
+
+
 greybox for Python v1.0.12 (2026-12-04)
 ==============
 

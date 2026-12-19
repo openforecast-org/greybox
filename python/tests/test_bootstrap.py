@@ -192,3 +192,56 @@ class TestCoefbootstrapR:
             expected.rx2("coefficients")
         ).mean(axis=0)
         assert np.all(np.abs(difference) < 0.3 * se), difference / se
+
+
+class TestDsrboot:
+    def test_public_result(self):
+        from greybox import DSRBootResult, dsrboot
+
+        np.random.seed(41)
+        y = 100 + np.arange(60.0) + np.random.normal(0, 5, 60)
+        result = dsrboot(y, nsim=25)
+        assert isinstance(result, DSRBootResult)
+        assert result.boot.shape == (60, 25)
+        assert np.all(result.boot > 0)
+        assert result.smooth.shape == (60,)
+        # The smoothed profile keeps the order of the data
+        assert np.array_equal(np.argsort(result.smooth), np.argsort(y))
+        assert str(result) == "Bootstrapped 25 series, multiplicative type."
+
+    def test_matches_private_boot(self):
+        from greybox import dsrboot
+        from greybox.bootstrap import _dsrboot
+
+        y = np.abs(np.random.default_rng(1).normal(50, 10, 40))
+        np.random.seed(7)
+        public = dsrboot(y, nsim=10, type="additive").boot
+        np.random.seed(7)
+        private = _dsrboot(y, nsim=10, type="additive")
+        np.testing.assert_array_equal(public, private)
+
+    def test_parametric_sd(self):
+        from greybox import dsrboot
+
+        y = np.random.default_rng(2).normal(50, 5, 40)
+        assert dsrboot(y, nsim=5, kind="parametric").sd > 0
+        assert dsrboot(y, nsim=5, kind="parametric", sd=2.0).sd == 2.0
+        assert dsrboot(y, nsim=5).sd is None
+
+    def test_intermittent(self):
+        from greybox import dsrboot
+
+        y = np.random.default_rng(3).poisson(0.6, 80).astype(float)
+        result = dsrboot(y, nsim=15, intermittent=True)
+        assert result.boot.shape == (80, 15)
+        assert np.all(result.boot >= 0)
+        assert result.sizes is not None and result.intervals is not None
+        assert result.smooth is None
+
+    def test_bad_arguments(self):
+        from greybox import dsrboot
+
+        with pytest.raises(ValueError):
+            dsrboot(np.arange(1.0, 11), type="foo")
+        with pytest.raises(ValueError):
+            dsrboot(np.arange(1.0, 11), kind="foo")

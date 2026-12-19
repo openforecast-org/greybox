@@ -70,6 +70,123 @@ class BootstrapResult:
         )
 
 
+class DSRBootResult:
+    """Result of :func:`dsrboot`, as R's class ``"dsrboot"``.
+
+    Attributes
+    ----------
+    data : np.ndarray
+        The original data.
+    boot : np.ndarray
+        The bootstrapped series, one per column (observations in rows).
+    type : str
+        ``"multiplicative"`` or ``"additive"``.
+    sd : float or None
+        The standard deviation used by the parametric bootstrap (None for the
+        nonparametric one and for intermittent data).
+    scale : bool or None
+        Whether the bootstrapped series were scaled (None for intermittent data).
+    smooth : np.ndarray or None
+        The smoothed sorted data, in the original order of the observations
+        (None for intermittent data).
+    sizes, intervals : DSRBootResult or None
+        The bootstraps of the demand sizes and of the demand intervals when
+        ``intermittent=True`` and the data has zeros, None otherwise.
+    """
+
+    def __init__(
+        self,
+        data: np.ndarray,
+        boot: np.ndarray,
+        type: str,
+        sd: float | None = None,
+        scale: bool | None = None,
+        smooth: np.ndarray | None = None,
+        sizes: "DSRBootResult | None" = None,
+        intervals: "DSRBootResult | None" = None,
+    ) -> None:
+        self.data = data
+        self.boot = boot
+        self.type = type
+        self.sd = sd
+        self.scale = scale
+        self.smooth = smooth
+        self.sizes = sizes
+        self.intervals = intervals
+
+    def __str__(self) -> str:
+        return f"Bootstrapped {self.boot.shape[1]} series, {self.type} type."
+
+    def __repr__(self) -> str:
+        return self.__str__()
+
+
+def dsrboot(
+    y: Iterable[float],
+    nsim: int = 100,
+    intermittent: bool = False,
+    type: str = "multiplicative",
+    kind: str = "nonparametric",
+    lag: int = 1,
+    sd: float | None = None,
+    scale: bool = True,
+) -> DSRBootResult:
+    """Data Shape Replication bootstrap, as R's ``dsrboot()``.
+
+    The bootstrap is inspired by the Maximum Entropy Bootstrap (Vinod and
+    Lopez-de-Lacalle, 2009). It sorts the data, smooths the sorted series with
+    :func:`greybox.smoothers.supsmu`, adds random noise to the smooth profile,
+    sorts every new series, puts it back in the original order of the
+    observations, centres the series around the original data and scales them
+    so that their variance is the same at every observation. The
+    multiplicative type does this in logarithms.
+
+    With ``intermittent=True`` and zeros in the data, the demand sizes and the
+    intervals between demands are bootstrapped separately and merged.
+
+    Parameters
+    ----------
+    y : array_like
+        The original time series.
+    nsim : int, default=100
+        The number of bootstrapped series.
+    intermittent : bool, default=False
+        Whether to treat the data as intermittent demand.
+    type : {"multiplicative", "additive"}, default="multiplicative"
+        Whether the randomness is multiplied or added.
+    kind : {"nonparametric", "parametric"}, default="nonparametric"
+        The nonparametric kind draws the noise from the smoothed empirical
+        distribution of the differences, the parametric one from the normal
+        distribution.
+    lag : int, default=1
+        The lag of the differences used to estimate ``sd`` in the parametric
+        kind. R's default is ``frequency(y)``: pass it for seasonal data.
+    sd : float, optional
+        The standard deviation of the normal distribution. Estimated as the
+        mean absolute differences of the data if omitted.
+    scale : bool, default=True
+        Whether to scale the bootstrapped series so that the standard deviation
+        of their means matches the one of the mean of the data.
+
+    Returns
+    -------
+    DSRBootResult
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from greybox import dsrboot
+    >>> result = dsrboot(np.arange(1.0, 51) + np.random.normal(0, 3, 50), nsim=10)
+    >>> result.boot.shape
+    (50, 10)
+    """
+    if type not in ("multiplicative", "additive"):
+        raise ValueError("type should be either 'multiplicative' or 'additive'")
+    if kind not in ("nonparametric", "parametric"):
+        raise ValueError("kind should be either 'nonparametric' or 'parametric'")
+    return _dsrboot_full(y, nsim, intermittent, type, kind, lag, sd, scale)
+
+
 def _dsrboot(
     y,
     nsim=100,
@@ -81,7 +198,22 @@ def _dsrboot(
     scale=True,
 ):
     """The bootstrapped series of R's dsrboot() (its ``boot``), in the columns."""
+    return _dsrboot_full(y, nsim, intermittent, type, kind, lag, sd, scale).boot
+
+
+def _dsrboot_full(
+    y: Iterable[float],
+    nsim: int,
+    intermittent: bool,
+    type: str,
+    kind: str,
+    lag: int,
+    sd: float | None,
+    scale: bool,
+) -> DSRBootResult:
+    """The body of R's dsrboot(), returning the whole :class:`DSRBootResult`."""
     y = np.asarray(y, dtype=float)
+    data = y.copy()
     obs = len(y)
     observed = np.ones(obs, dtype=bool)
     y_is_integer = False
@@ -91,29 +223,37 @@ def _dsrboot(
         observed = y != 0
         if intermittent:
             sizes = y[observed]
-            sizes_boot = _dsrboot(sizes, nsim, False, type, kind, 1, sd, scale)
+            sizes_result = _dsrboot_full(sizes, nsim, False, type, kind, 1, sd, scale)
+            sizes_boot = sizes_result.boot
             if np.all(sizes > 0):
                 sizes_boot = np.abs(sizes_boot)
             if np.all(sizes == np.trunc(sizes)):
                 sizes_boot = np.round(sizes_boot)
+            sizes_result.boot = sizes_boot
             intervals = np.diff(np.concatenate([[0], np.flatnonzero(observed) + 1]))
-            intervals_boot = np.round(
-                np.abs(_dsrboot(intervals, nsim, False, type, kind, 1, sd, scale))
+            intervals_result = _dsrboot_full(
+                intervals, nsim, False, type, kind, 1, sd, scale
             )
+            intervals_boot = np.round(np.abs(intervals_result.boot))
             intervals_boot[intervals_boot <= 0] = 1
             indices = np.cumsum(intervals_boot, axis=0).astype(int)
             y_new = np.zeros((max(indices.max(), obs), nsim))
             y_new[indices - 1, np.arange(nsim)] = sizes_boot
-            return y_new[:obs]
+            intervals_result.boot = intervals_boot
+            return DSRBootResult(
+                data, y_new[:obs], type, sizes=sizes_result, intervals=intervals_result
+            )
         y_is_integer = bool(np.all(y == np.trunc(y)))
 
     # Binary data is not bootstrapped
     if np.all(np.isin(y / np.max(y), [0, 1])):
         warnings.warn(
             "The data is binary, so there is no point in bootstraping it.",
-            stacklevel=2,
+            stacklevel=3,
         )
-        return np.tile(y[:, None], (1, nsim))
+        return DSRBootResult(
+            data, np.tile(y[:, None], (1, nsim)), type, sd, scale, smooth=y.copy()
+        )
 
     y_transformed = y.copy()
     y_order = np.argsort(y, kind="stable")
@@ -152,6 +292,7 @@ def _dsrboot(
                 finite = y_transformed[~np.isnan(y_transformed)]
                 sd = np.nanmean(np.abs(finite[lag:] - finite[:-lag]))
         differences_new = np.random.normal(0, sd, (obs_non_nan, nsim))
+    sd_used = sd if kind == "parametric" else None
 
     y_new = np.vstack(
         [
@@ -186,13 +327,17 @@ def _dsrboot(
                 + (np.nanmean(sd_new) / sd_new)[:, None] * deviations
             )
 
+    # The smoothed sorted series in the original order of the observations
+    smooth = np.empty(obs)
+    smooth[y_order] = y_smooth
     if type == "multiplicative":
         y_new = np.exp(y_new)
+        smooth = np.exp(smooth)
     # The zeros where they were in the original data, and integers if it was
     y_new[~observed] = 0
     if y_is_integer:
         y_new = np.ceil(y_new)
-    return y_new
+    return DSRBootResult(data, y_new, type, sd_used, scale, smooth)
 
 
 def coefbootstrap(
